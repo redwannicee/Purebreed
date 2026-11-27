@@ -8,9 +8,7 @@ import DeliveryOptions from "@/components/DeliveryOptions";
 import PaymentOptions from "@/components/PaymentOptions";
 import { createOrder } from "@/lib/orders";
 import { formatBDT } from "@/lib/utils";
-
-const DELIVERY_FEE_HOME = 80;
-const DELIVERY_FEE_PICKUP = 0;
+import { DELIVERY_FEE_HOME, DELIVERY_FEE_PICKUP } from "@/lib/shop";
 
 export default function CheckoutPage() {
   const { items, subtotal, clear } = useCart();
@@ -76,7 +74,7 @@ export default function CheckoutPage() {
       window.localStorage.setItem("purebreed_last_order", JSON.stringify({
         orderNumber: order.orderNumber,
         placedAt: new Date().toISOString(),
-        total,
+        total: order.total ?? total,
       }));
       clear();
     } catch (err) {

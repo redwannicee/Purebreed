@@ -1,0 +1,8 @@
+# Local secrets for `npm run preview` (wrangler pages dev). Copy to .dev.vars. NEVER commit it.
+ADMIN_EMAIL=admin@example.com
+ADMIN_PASSWORD=use-a-long-passphrase-16+chars
+# 32+ random characters, e.g.  openssl rand -hex 32
+SESSION_SECRET=
+STEADFAST_API_KEY=
+STEADFAST_SECRET_KEY=
+STEADFAST_BASE_URL=https://portal.packzy.com/api/v1

@@ -6,10 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "preview": "next build && wrangler pages dev out --d1=DB=00000000-0000-0000-0000-000000000000",
+    "db:local": "wrangler d1 execute purebreed-db --local --config wrangler.local.toml --file=migrations/0001_init.sql",
+    "db:seed:local": "wrangler d1 execute purebreed-db --local --config wrangler.local.toml --file=migrations/seed_demo_products.sql"
   },
   "dependencies": {
-    "firebase": "12.16.0",
     "html2pdf.js": "^0.10.2",
     "lucide-react": "1.25.0",
     "next": "16.2.11",
@@ -19,7 +21,8 @@
   "devDependencies": {
     "autoprefixer": "^10.4.19",
     "postcss": "8.5.10",
-    "tailwindcss": "^3.4.7"
+    "tailwindcss": "^3.4.7",
+    "wrangler": "^4.168.0"
   },
   "overrides": {
     "postcss": "8.5.10",

@@ -54,7 +54,7 @@ function reducer(state, action) {
 export function CartProvider({ children }) {
   const [state, dispatch] = useReducer(reducer, { items: [] });
 
-  // Cart lives in localStorage, not Firestore — guests never need writes
+  // Cart lives in localStorage, not the database — guests never need writes
   // just to browse and build a basket, which keeps write counts near zero
   // until checkout actually happens.
   useEffect(() => {
