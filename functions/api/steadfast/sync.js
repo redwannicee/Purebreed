@@ -5,6 +5,7 @@ import { requireAdmin } from "../../../functions-lib/auth.js";
 import { fail, getDb, json, readJson } from "../../../functions-lib/http.js";
 import { fetchParcelStatus, SteadfastError } from "../../../functions-lib/steadfast.js";
 import { orderStatusForCourier } from "../../../src/lib/steadfastStatus.js";
+import { restoreOrderInventory } from "../../../functions-lib/inventory.js";
 
 export async function onRequestPost({ request, env }) {
   const auth = await requireAdmin(request, env);
@@ -15,7 +16,7 @@ export async function onRequestPost({ request, env }) {
   if (!orderId) return fail("Missing order.");
 
   const db = getDb(env);
-  const order = await db.prepare("SELECT id, status, courier_consignment_id FROM orders WHERE id = ?").bind(orderId).first();
+  const order = await db.prepare("SELECT id, status, items, coupon_id, courier_consignment_id FROM orders WHERE id = ?").bind(orderId).first();
   if (!order) return fail("Order not found.", 404);
   if (!order.courier_consignment_id) return fail("This order has not been sent to Steadfast yet.");
 
@@ -36,5 +37,13 @@ export async function onRequestPost({ request, env }) {
     .prepare("UPDATE orders SET courier_status = ?1, courier_synced_at = ?2, status = ?3, updated_at = ?2 WHERE id = ?4")
     .bind(status, now, newOrderStatus, orderId)
     .run();
+  // A courier-confirmed cancellation returns the stock, same as cancelling in the admin panel.
+  if (newOrderStatus === "cancelled" && order.status !== "cancelled") {
+    try {
+      await restoreOrderInventory(db, order);
+    } catch (err) {
+      console.error("[sync] cancelled but stock restore failed", orderId, err);
+    }
+  }
   return json({ ok: true, courierStatus: status, lastSyncedAt: now, status: newOrderStatus });
 }

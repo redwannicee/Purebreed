@@ -53,6 +53,8 @@ export function rowToOrder(r) {
     items,
     subtotal: r.subtotal,
     deliveryFee: r.delivery_fee,
+    discount: r.discount || 0,
+    couponCode: r.coupon_code || null,
     total: r.total,
     payment: {
       method: r.payment_method,

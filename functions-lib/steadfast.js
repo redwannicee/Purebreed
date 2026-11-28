@@ -2,6 +2,8 @@
 // Auth is two headers on every call (no login/token step): Api-Key / Secret-Key.
 // Keys come from the function's environment (Cloudflare secrets) — never from the browser.
 
+import { normalizePhone } from "../src/lib/shop.js";
+
 export class SteadfastError extends Error {
   constructor(message, { status = 502, details = null } = {}) {
     super(message);
@@ -117,14 +119,8 @@ async function request(env, path, { method = "GET", body } = {}) {
   return data;
 }
 
-// "Eleven digits beginning 01". Accepts +8801..., 8801..., spaces, dashes and Bangla numerals.
-export function normalizePhone(raw) {
-  const ascii = String(raw || "").replace(/[\u09E6-\u09EF]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
-  let digits = ascii.replace(/\D/g, "");
-  if (digits.startsWith("880") && digits.length === 13) digits = `0${digits.slice(3)}`;
-  if (digits.length === 10 && digits.startsWith("1")) digits = `0${digits}`;
-  return /^01\d{9}$/.test(digits) ? digits : null;
-}
+// Phone rule lives in src/lib/shop.js so checkout, the order API and booking share it.
+export { normalizePhone };
 
 export async function createParcel(env, payload) {
   const data = await request(env, "/create_order", { method: "POST", body: payload });

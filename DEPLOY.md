@@ -69,6 +69,16 @@ The schema is maintained in:
 migrations/0001_init.sql
 ```
 
+### Applying migration 0002 (coupons + stock reservation) to production
+
+Run `migrations/0002_coupons_and_inventory.sql` **once** on the production database **before** deploying this version
+(the new order code reads and writes the new columns, so orders fail until it is applied):
+
+1. Back up first: `npx wrangler d1 export purebreed-db --remote --output=backup.sql`
+2. Cloudflare dashboard -> Workers & Pages -> D1 -> `purebreed-db` -> Console -> paste the file's contents and run.
+   Or: `npx wrangler d1 execute purebreed-db --remote --file=migrations/0002_coupons_and_inventory.sql`
+3. It is not repeatable: running it twice fails on the `ALTER TABLE` lines (nothing is harmed - just don't re-run it).
+
 Do not create a second production database or rerun the initial schema against an existing database without first checking its current tables and migration state.
 
 The local database can be initialized with:
@@ -203,6 +213,8 @@ After a deployment, check the following without creating unnecessary test orders
 - [ ] Admin product management opens.
 - [ ] Existing products and prices are correct.
 - [ ] Admin orders page opens.
+- [ ] Admin -> Coupons opens (if it shows an error, migration 0002 has not been applied).
+- [ ] Checkout: an in-stock product can be added; a coupon code applies a discount (test with a coupon, then cancel the test order so its stock returns).
 - [ ] Steadfast connection test succeeds.
 
 The Steadfast connection test checks API connectivity and balance. It does not book a parcel.

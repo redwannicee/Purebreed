@@ -3,11 +3,11 @@ import { api, backendMissing, isDev } from "./api";
 
 // Guest checkout. The browser sends only WHAT was bought (product id + quantity); the server
 // looks up the real prices, adds the delivery fee, and generates the order number.
-export async function createOrder({ customer, deliveryMethod, items, payment, notes }) {
+export async function createOrder({ customer, deliveryMethod, items, payment, notes, couponCode }) {
   try {
     return await api("/api/orders", {
       method: "POST",
-      body: { customer, deliveryMethod, items: items.map((i) => ({ productId: i.productId, qty: i.qty })), payment, notes },
+      body: { customer, deliveryMethod, items: items.map((i) => ({ productId: i.productId, qty: i.qty })), payment, notes, couponCode: couponCode || undefined },
     });
   } catch (err) {
     if (backendMissing(err) && isDev) return { orderNumber: `LOCAL-${Date.now()}` }; // local `npm run dev` only

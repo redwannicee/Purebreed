@@ -3,13 +3,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Handshake, LayoutDashboard, LogOut, Package, ShoppingCart, Store } from "lucide-react";
+import { Handshake, LayoutDashboard, LogOut, Package, ShoppingCart, Store, Tag } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 
 const LINKS = [
   ["/admin/dashboard", "Overview", LayoutDashboard],
   ["/admin/products", "Products", Package],
   ["/admin/orders", "Orders", ShoppingCart],
+  ["/admin/coupons", "Coupons", Tag],
   ["/admin/wholesale", "Wholesale", Handshake],
 ];
 

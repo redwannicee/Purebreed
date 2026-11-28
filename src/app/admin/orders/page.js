@@ -153,12 +153,17 @@ function CourierPanel({ order, onPatch }) {
 function OrderRow({ order, onStatusChange, onPatch, onViewReceipt }) {
   const [open, setOpen] = useState(false);
   const [updating, setUpdating] = useState(false);
+  const [statusError, setStatusError] = useState("");
 
   async function handleStatus(status) {
+    if (status === "cancelled" && !window.confirm("Cancel this order? Its stock (and coupon use) will be returned, and a cancelled order can't be reopened.")) return;
     setUpdating(true);
+    setStatusError("");
     try {
       await updateOrderStatus(order.id, status);
       onStatusChange(order.id, status);
+    } catch (err) {
+      setStatusError(err.message);
     } finally {
       setUpdating(false);
     }
@@ -222,6 +227,12 @@ function OrderRow({ order, onStatusChange, onPatch, onViewReceipt }) {
                   <span className="font-semibold">{formatBDT(item.subtotal)}</span>
                 </div>
               ))}
+              {order.discount > 0 && (
+                <div className="flex justify-between border-t border-forest/10 pt-1 text-sm text-leaf">
+                  <span>Coupon {order.couponCode}</span>
+                  <span className="font-semibold">−{formatBDT(order.discount)}</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -253,6 +264,7 @@ function OrderRow({ order, onStatusChange, onPatch, onViewReceipt }) {
                 </button>
               ))}
             </div>
+            {statusError && <p className="mt-2 text-sm text-red-600">{statusError}</p>}
           </div>
         </div>
       )}

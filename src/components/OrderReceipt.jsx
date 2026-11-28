@@ -149,6 +149,12 @@ export default function OrderReceipt({ order }) {
               <span>Subtotal</span>
               <span>{formatBDT(order.subtotal)}</span>
             </div>
+            {order.discount > 0 && (
+              <div className="flex justify-between text-sm text-ink/60">
+                <span>Coupon{order.couponCode ? ` (${order.couponCode})` : ""}</span>
+                <span>−{formatBDT(order.discount)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-sm text-ink/60">
               <span>Delivery / Handling</span>
               <span>{order.deliveryFee ? formatBDT(order.deliveryFee) : "Free"}</span>

@@ -10,3 +10,8 @@ INSERT OR IGNORE INTO products (id, slug, name_en, name_bn, description_en, desc
 ('demo-marinade','smoky-bbq-marinade','Smoky BBQ Marinade','স্মোকি বারবিকিউ মেরিনেড','A balanced, savoury marinade for quick grills and roasts.','','marinade',285,NULL,'300g','',0,1,0,0,datetime('now'),datetime('now')),
 ('demo-rnd-coriander-paste','fresh-coriander-paste-rnd','Fresh Coriander Paste — R&D Batch','ধনেপাতা বাটা — গবেষণা ব্যাচ','A limited small-batch coriander paste developed for bright, fresh everyday cooking.','','paste',210,NULL,'250g','',12,1,0,1,datetime('now'),datetime('now')),
 ('demo-rnd-chilli-pickle','green-chilli-lime-pickle-rnd','Green Chilli & Lime Pickle — R&D Batch','কাঁচামরিচ ও লেবুর আচার — গবেষণা ব্যাচ','A lively limited-release pickle balancing fresh chilli heat with fragrant lime.','','pickle',295,NULL,'300g','',8,1,0,1,datetime('now'),datetime('now'));
+
+-- Optional demo coupons (need migration 0002). Local testing only.
+INSERT OR IGNORE INTO coupons (id, code, type, value, min_subtotal, max_discount, usage_limit, used_count, starts_at, expires_at, is_active, note, created_at, updated_at) VALUES
+('demo-coupon-10','WELCOME10','percent',10,500,100,NULL,0,NULL,NULL,1,'demo: 10% off orders over 500, max 100',datetime('now'),datetime('now')),
+('demo-coupon-50','TAKA50','fixed',50,0,NULL,3,0,NULL,NULL,1,'demo: flat 50 off, first 3 uses',datetime('now'),datetime('now'));

@@ -27,7 +27,7 @@ Purebreed is a bilingual (English and বাংলা) online storefront and adm
 - English and Bangla product information
 - Product catalogue, categories, search, and product pages
 - Shopping cart and wishlist
-- Guest checkout with the payment methods configured by the application
+- Guest checkout with the payment methods configured by the application, with coupon codes and live price/stock checks
 - Order tracking
 
 ### Administration
@@ -35,6 +35,7 @@ Purebreed is a bilingual (English and বাংলা) online storefront and adm
 - Product creation, editing, publishing, and deletion
 - Order management
 - Steadfast parcel booking and delivery-status synchronization
+- Coupon code management (percentage or fixed, minimum order, usage limit, date range)
 - Wholesale request management
 
 ### Backend
@@ -50,7 +51,7 @@ Purebreed is a bilingual (English and বাংলা) online storefront and adm
 .
 ├── functions/             # Cloudflare Pages Functions API routes
 ├── functions-lib/         # Shared backend helpers
-├── migrations/            # D1 SQL schema and local-only sample data
+├── migrations/            # D1 SQL schema (0001 base, 0002 coupons + stock) and local-only sample data
 ├── public/                # Static public assets
 ├── src/                   # Next.js application
 ├── .dev.vars.example      # Local-only environment-variable template
@@ -108,6 +109,10 @@ http://localhost:8788
 ```
 
 Do not run the sample-data seed command against the production database.
+
+The seed also adds two demo coupons for local testing: `WELCOME10` (10% off carts of ৳500+, max ৳100) and `TAKA50` (৳50 off, first 3 uses).
+
+**Existing production database?** Apply `migrations/0002_coupons_and_inventory.sql` once before deploying this version — see DEPLOY.md.
 
 ## Cloudflare production configuration
 
