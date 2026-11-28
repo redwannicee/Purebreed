@@ -1,114 +1,240 @@
-# Deploy Purebreed — 100% Cloudflare free plan (+ GitHub)
+# Purebreed — Cloudflare Pages Deployment Guide
 
-**What runs where**
-- **Site (storefront + admin panel):** static files built by `npm run build` into `out/`, served by **Cloudflare Pages**.
-- **Backend:** `functions/` (**Pages Functions**) — products, orders, admin login, tracking, Steadfast courier.
-- **Database:** **Cloudflare D1** (SQLite). Schema in `migrations/0001_init.sql`.
-- **Admin login:** one account defined by secrets (`ADMIN_EMAIL`, `ADMIN_PASSWORD`); the session is a signed HttpOnly cookie.
+This guide documents the current Purebreed Cloudflare deployment. It is written for the existing GitHub repository and Cloudflare Pages project.
 
-You need: a GitHub account, a free Cloudflare account, a Steadfast merchant account, and Node.js 20+ and git on your computer.
+## 1. Current production architecture
 
----
+| Component | Current configuration |
+|---|---|
+| GitHub repository | `redwannicee/Purebreed` |
+| Deployment branch | `cloudflare-migration` |
+| Cloudflare Pages project | `purebreed` |
+| Production URL | https://purebreed.pages.dev |
+| Build command | `npm run build` |
+| Build output directory | `out` |
+| Backend | Cloudflare Pages Functions in `functions/` |
+| Database | Cloudflare D1 database `purebreed-db` |
+| D1 binding | `DB` |
+| Courier | Steadfast |
 
-## Phase 1 — Test on your computer (recommended)
-```
-npm install
-cp .dev.vars.example .dev.vars     # fill ADMIN_EMAIL, ADMIN_PASSWORD, SESSION_SECRET (see below)
-npm run db:local                   # creates the local database tables
-npm run db:seed:local              # optional: 10 sample products
-npm run preview                    # builds the site and serves it with the backend: http://localhost:8788
-```
-Generate a SESSION_SECRET: `openssl rand -hex 32` (or `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`).
-Sign in at http://localhost:8788/admin/login.
+The Next.js application is statically exported to `out/`. Cloudflare Pages serves those static files and runs the API handlers in `functions/` as Pages Functions.
 
-`npm run dev` shows the storefront only (no backend, demo products). Use `npm run preview` to test everything.
+## 2. Requirements for local development
 
-## Phase 2 — GitHub
-```
+Install:
+- Node.js 22
+- npm
+- Git
+- Wrangler (included in the project dependencies)
+
+Clone the repository if setting up a new development computer:
+
+```bash
 git clone https://github.com/redwannicee/Purebreed.git
 cd Purebreed
-```
-Delete everything in the clone EXCEPT the hidden `.git` folder, then copy the contents of `Purebreed-main/` (from the zip) into it. Then:
-```
-git add -A
-git status          # .dev.vars and .env.local must NOT be listed
-git commit -m "Move to Cloudflare Pages + D1, add Steadfast courier"
-git push
+git checkout cloudflare-migration
+npm install
 ```
 
-## Phase 3 — Create the database (D1)
-1. https://dash.cloudflare.com -> sign up (free).
-2. **Storage & databases -> D1 SQL database -> Create database** -> name `purebreed-db` -> Create.
-3. Open the database -> **Console** tab -> paste the whole contents of `migrations/0001_init.sql` -> **Execute**.
-   (If the console complains about multiple statements, run the `CREATE TABLE` / `CREATE INDEX` statements one at a time.)
-4. Optional sample products: paste `migrations/seed_demo_products.sql` the same way. You can delete them later in Admin -> Products.
+Do not delete the `.git` directory or replace the contents of an existing working clone as part of routine setup.
 
-*CLI alternative:* put your database's real ID in `wrangler.local.toml` (temporarily), run `npx wrangler login`, then
-`npx wrangler d1 execute purebreed-db --remote --config wrangler.local.toml --file=migrations/0001_init.sql`.
+## 3. Local environment variables
 
-## Phase 4 — Steadfast key
-Steadfast panel -> **API keys**. Create a fresh key (e.g. "Purebreed website") and **revoke any key you ever pasted into a chat or document**.
-Steadfast has no sandbox: every parcel you book is real.
+Create a local variables file:
 
-## Phase 5 — Cloudflare Pages
-1. **Workers & Pages -> Create -> Pages -> Connect to Git** -> authorise GitHub -> choose the `Purebreed` repo.
-2. Production branch `main`. Build settings:
-   - Framework preset: **None** (or "Next.js (Static HTML Export)")
-   - Build command: `npm run build`
-   - Build output directory: `out`
-3. Add these **Variables and Secrets** (Production) — use type **Secret** for the four marked:
+```cmd
+copy .dev.vars.example .dev.vars
+```
 
-   | Name | Value | Type |
-   |---|---|---|
-   | `NEXT_PUBLIC_SITE_URL` | `https://<project>.pages.dev` (your domain later) | plain |
-   | `ADMIN_EMAIL` | your admin login email | plain |
-   | `ADMIN_PASSWORD` | a long passphrase (16+ characters) | **Secret** |
-   | `SESSION_SECRET` | 32+ random characters (`openssl rand -hex 32`) | **Secret** |
-   | `STEADFAST_API_KEY` | from Phase 4 | **Secret** |
-   | `STEADFAST_SECRET_KEY` | from Phase 4 | **Secret** |
-   | `STEADFAST_BASE_URL` | optional, default `https://portal.packzy.com/api/v1` | plain |
+Edit `.dev.vars` and set the local values needed by the application. Do not commit this file.
 
-   A `.node-version` file in the repo selects Node 22 automatically.
-4. **Save and Deploy.** The first deploy will serve the static site; the backend needs the database binding (next step).
+Generate a strong local session secret with Node.js:
 
-## Phase 6 — Connect the database to the site
-Pages project -> **Settings -> Bindings** (or **Functions -> D1 database bindings**) -> **Add -> D1 database**:
-- Variable name: **`DB`** (exactly)
-- D1 database: `purebreed-db`
+```cmd
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
 
-Do it for **Production** (and Preview if you use preview deployments). Then **redeploy** (Deployments -> latest -> Retry, or push any commit).
+Local variables are for local development only. Production values are configured in the Cloudflare dashboard.
 
-## Phase 7 — Verify the live site
-1. Storefront loads (add products in Admin if you skipped the sample data).
-2. `/admin/login` works with `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
-3. Admin -> Products: add a product with an image URL, "Active" ticked. It appears in the shop.
-4. Place a test order (cash on delivery). Admin -> Orders shows it with the correct total (the server prices it).
-5. `/track-order` finds it by its number.
-6. Admin -> Orders -> **Test Steadfast connection** shows your balance.
-7. First real parcel: open a genuine order -> **Send to Steadfast** -> check name / phone (11 digits, 01…) / address / cash to collect -> **Book parcel**.
+## 4. D1 database
 
-## Phase 8 — Custom domain (optional, free)
-Pages project -> **Custom domains -> Set up a domain**. Then update `NEXT_PUBLIC_SITE_URL` and redeploy.
+The production D1 database already used by Purebreed is:
 
-## Day to day
-- Every `git push` to `main` re-deploys automatically.
-- Order flow: customer orders -> Admin -> Orders -> **Send to Steadfast** -> later **Sync status**
-  (delivered / cancelled update the order automatically; "…approval pending" is not final).
-- Product data is only in the database; back it up now and then (see DATABASE.md).
+- Name: `purebreed-db`
+- Binding name: `DB`
 
-## Troubleshooting
-| Symptom | Likely cause |
+The schema is maintained in:
+
+```text
+migrations/0001_init.sql
+```
+
+Do not create a second production database or rerun the initial schema against an existing database without first checking its current tables and migration state.
+
+The local database can be initialized with:
+
+```cmd
+npm run db:local
+```
+
+Optional sample data is for the local database only:
+
+```cmd
+npm run db:seed:local
+```
+
+**Never run the sample-data seed against production.** Production products are managed through the admin dashboard.
+
+For database backups and schema details, see `DATABASE.md`.
+
+## 5. Cloudflare Pages project settings
+
+Open the Cloudflare dashboard and select:
+
+**Workers & Pages → purebreed**
+
+Confirm the Git integration uses:
+
+- Repository: `redwannicee/Purebreed`
+- Production branch: `cloudflare-migration`
+
+Build configuration:
+
+| Setting | Value |
 |---|---|
-| Shop is empty / API errors | D1 binding `DB` missing or not redeployed (Phase 6), or schema not created (Phase 3) |
-| "D1 database binding `DB` is missing" | same as above |
-| Admin login says "not configured" | `ADMIN_EMAIL`, `ADMIN_PASSWORD` or `SESSION_SECRET` missing (needs 32+ chars); redeploy |
-| "Too many failed attempts" | 5 wrong logins from your IP; wait 15 minutes |
-| 401 on admin pages after a while | the session lasts 7 days; sign in again |
-| "Steadfast rejected the API keys" | fix the secrets and redeploy; don't keep clicking (10 failures in 5 minutes = 1-hour lockout) |
-| Build fails on Node version | add plain variable `NODE_VERSION=22` |
+| Framework preset | None |
+| Build command | `npm run build` |
+| Build output directory | `out` |
+| Node.js version | `22` |
 
-## Free-tier limits
-- **Pages Functions:** 100,000 requests/day, 10 ms CPU per request (time waiting on D1/Steadfast does not count). Each shop page view makes one product request.
-- **D1:** 5 GB, 5 million rows read/day, 100,000 rows written/day (queries fail past the daily limit). The schema's indexes keep reads small.
-- **Static files:** free and unlimited.
-- If the logs ever show "Exceeded CPU", the $5/month Workers Paid plan lifts it.
+The project already has a working production deployment. Do not create another Pages project just to follow this guide.
+
+## 6. D1 binding
+
+In the Pages project settings, open the bindings configuration and confirm:
+
+| Setting | Value |
+|---|---|
+| Binding type | D1 database |
+| Variable name | `DB` |
+| Database | `purebreed-db` |
+
+The binding name must be exactly `DB`, because the Pages Functions access the database through `env.DB`.
+
+If a binding is changed, save the setting and redeploy so the deployment receives the updated configuration.
+
+## 7. Production variables and secrets
+
+In the Pages project settings, open the environment variables and secrets configuration. Confirm these values exist for the production deployment:
+
+| Name | Type | Purpose |
+|---|---|---|
+| `NODE_VERSION` | Plain text | `22` |
+| `ADMIN_EMAIL` | Plain text | Admin login email |
+| `ADMIN_PASSWORD` | Secret | Admin login password |
+| `SESSION_SECRET` | Secret | Session-signing secret |
+| `STEADFAST_API_KEY` | Secret | Steadfast API key |
+| `STEADFAST_SECRET_KEY` | Secret | Steadfast API secret |
+| `STEADFAST_BASE_URL` | Plain text | `https://portal.packzy.com/api/v1` |
+
+Do not paste secret values into GitHub, source files, documentation, or chat messages.
+
+After changing production variables or secrets, trigger a new deployment so the new deployment uses the updated configuration.
+
+## 8. Deploying code changes
+
+The normal workflow is:
+
+```cmd
+git status
+git add -A
+git commit -m "Describe the change"
+git push origin cloudflare-migration
+```
+
+Cloudflare Pages should automatically build and deploy commits pushed to the configured production branch.
+
+Check the deployment in the Cloudflare Pages project. If an automatic deployment does not start, inspect the Git integration and deployment logs before retrying.
+
+## 9. Local full-stack preview
+
+Install dependencies:
+
+```cmd
+npm install
+```
+
+Create `.dev.vars` as described above.
+
+Initialize the local D1 database:
+
+```cmd
+npm run db:local
+```
+
+Optionally add local sample products:
+
+```cmd
+npm run db:seed:local
+```
+
+Build and run the Pages preview:
+
+```cmd
+npm run preview
+```
+
+Open:
+
+```text
+http://localhost:8788
+```
+
+The `npm run dev` command runs the Next.js development server; use the Pages preview command when testing the Pages Functions and D1-backed API together.
+
+## 10. Production verification checklist
+
+After a deployment, check the following without creating unnecessary test orders or real courier shipments:
+
+- [ ] `https://purebreed.pages.dev` loads.
+- [ ] Product catalogue loads from the production API.
+- [ ] Product images load.
+- [ ] Admin login works.
+- [ ] Admin product management opens.
+- [ ] Existing products and prices are correct.
+- [ ] Admin orders page opens.
+- [ ] Steadfast connection test succeeds.
+
+The Steadfast connection test checks API connectivity and balance. It does not book a parcel.
+
+**Do not click Book Parcel for a dummy order.** Steadfast parcel creation is a real shipment, not a sandbox test.
+
+Payment methods and payment verification should be tested separately before advertising them as fully automated.
+
+## 11. Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| Storefront loads but products do not | Confirm the production D1 binding is `DB` and the database has product records |
+| API reports missing D1 binding | Confirm the Pages binding points to `purebreed-db`, then redeploy |
+| Admin says login is not configured | Confirm `ADMIN_EMAIL`, `ADMIN_PASSWORD`, and `SESSION_SECRET` are configured for production, then redeploy |
+| Admin login fails | Check the configured admin email and password; never share the password |
+| Steadfast connection test fails | Check the three Steadfast settings and the Pages deployment; avoid repeated failed attempts |
+| Build fails | Check the Cloudflare build log, Node version, and dependency installation |
+| New commit does not deploy | Confirm the Pages Git integration and production branch are `cloudflare-migration` |
+
+## 12. Production safety
+
+- Do not delete the production Pages project or D1 database during routine code cleanup.
+- Do not run local demo seed data against production.
+- Back up D1 before schema changes or major data operations.
+- Keep secrets in Cloudflare's secret settings.
+- Do not commit `.dev.vars`, `.env`, private keys, or credential files.
+- Keep the GitHub repository and its `cloudflare-migration` branch.
+- Remember that Steadfast parcel booking creates a real shipment.
+
+## Related documentation
+
+- `README.md` — project overview and development quick start
+- `DATABASE.md` — database schema and backup guidance
+- `STEADFAST_SETUP.md` — Steadfast courier integration
