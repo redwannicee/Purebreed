@@ -1,16 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
 import DeliveryOptions from "@/components/DeliveryOptions";
 import PaymentOptions from "@/components/PaymentOptions";
+import { AlertTriangle, Tag, X } from "lucide-react";
 import { createOrder } from "@/lib/orders";
+import { cartHasBlockingIssue, itemIssue, useCartQuote } from "@/lib/useCartQuote";
 import { formatBDT } from "@/lib/utils";
-
-const DELIVERY_FEE_HOME = 80;
-const DELIVERY_FEE_PICKUP = 0;
+import { DELIVERY_FEE_HOME, DELIVERY_FEE_PICKUP, normalizePhone } from "@/lib/shop";
 
 export default function CheckoutPage() {
   const { items, subtotal, clear } = useCart();
@@ -29,8 +29,47 @@ export default function CheckoutPage() {
   const [error, setError] = useState("");
   const [confirmedOrder, setConfirmedOrder] = useState(null);
 
+  // coupon
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCode, setAppliedCode] = useState("");
+  const [couponError, setCouponError] = useState("");
+  const [applying, setApplying] = useState(false);
+
+  // Live prices/stock/coupon from the server (also refreshes the cart's saved prices).
+  const { quote, loading: quoting, priceChanges, dismissPriceChanges, refresh } = useCartQuote(appliedCode);
+  const blocked = cartHasBlockingIssue(items);
+
+  // If the coupon stops being valid (e.g. the cart dropped below its minimum), drop it and say why.
+  useEffect(() => {
+    if (appliedCode && quote && !quote.coupon) {
+      setCouponError(quote.couponError || "This coupon is no longer valid.");
+      setAppliedCode("");
+    }
+  }, [quote, appliedCode]);
+
+  async function applyCoupon() {
+    const code = couponInput.trim().toUpperCase();
+    if (!code) return;
+    setCouponError("");
+    setApplying(true);
+    const data = await refresh(code);
+    setApplying(false);
+    if (!data) setCouponError("Could not check the coupon right now. Please try again.");
+    else if (data.coupon) {
+      setAppliedCode(data.coupon.code);
+      setCouponInput("");
+    } else setCouponError(data.couponError || "This coupon code is not valid.");
+  }
+
+  function removeCoupon() {
+    setAppliedCode("");
+    setCouponError("");
+  }
+
   const deliveryFee = deliveryMethod === "home_delivery" ? DELIVERY_FEE_HOME : DELIVERY_FEE_PICKUP;
-  const total = subtotal + deliveryFee;
+  const lineSubtotal = quote?.subtotal ?? subtotal;
+  const discount = appliedCode && quote?.coupon ? quote.coupon.discount : 0;
+  const total = lineSubtotal - discount + deliveryFee;
   const needsManualVerification = ["bkash", "nagad", "bank_transfer"].includes(paymentMethod);
 
   async function handleSubmit(e) {
@@ -39,6 +78,10 @@ export default function CheckoutPage() {
 
     if (!name.trim() || !phone.trim()) {
       setError("নাম ও ফোন নম্বর আবশ্যক।");
+      return;
+    }
+    if (!normalizePhone(phone)) {
+      setError("সঠিক ১১ সংখ্যার মোবাইল নম্বর দিন (যেমন 01712345678)।");
       return;
     }
     if (deliveryMethod === "home_delivery" && !address.trim()) {
@@ -55,15 +98,8 @@ export default function CheckoutPage() {
       const order = await createOrder({
         customer: { name: name.trim(), phone: phone.trim(), address: address.trim(), area: area.trim() },
         deliveryMethod,
-        items: items.map((i) => ({
-          productId: i.productId,
-          name_en: i.name_en,
-          name_bn: i.name_bn,
-          price: i.price,
-          qty: i.qty,
-          subtotal: i.price * i.qty,
-        })),
-        deliveryFee,
+        items: items.map((i) => ({ productId: i.productId, qty: i.qty })), // the server prices everything
+        couponCode: appliedCode,
         payment: {
           method: paymentMethod,
           transactionId: needsManualVerification ? transactionId.trim() : null,
@@ -76,11 +112,14 @@ export default function CheckoutPage() {
       window.localStorage.setItem("purebreed_last_order", JSON.stringify({
         orderNumber: order.orderNumber,
         placedAt: new Date().toISOString(),
-        total,
+        total: order.total ?? total,
       }));
       clear();
     } catch (err) {
-      setError("অর্ডার সাবমিট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+      // Show the server's real reason (out of stock, coupon used up, rate limit...).
+      setError(err?.message || "অর্ডার সাবমিট করতে সমস্যা হয়েছে। আবার চেষ্টা করুন।");
+      // Stock/availability problems: re-check the cart so the page shows what changed.
+      if (err?.status === 409) refresh(appliedCode);
     } finally {
       setSubmitting(false);
     }
@@ -94,6 +133,12 @@ export default function CheckoutPage() {
         <p className="text-ink/60">
           Order number: <span className="font-mono font-semibold text-leaf">{confirmedOrder.orderNumber}</span>
         </p>
+        {confirmedOrder.total != null && (
+          <p className="text-sm text-ink/60">
+            Total: <span className="font-semibold text-forest">{formatBDT(confirmedOrder.total)}</span>
+            {confirmedOrder.discount > 0 && <span className="text-leaf"> (coupon {confirmedOrder.couponCode} saved you {formatBDT(confirmedOrder.discount)})</span>}
+          </p>
+        )}
         <p className="max-w-md text-sm text-ink/50">
           আমরা শীঘ্রই আপনার সাথে যোগাযোগ করে অর্ডারটি নিশ্চিত করব। ধন্যবাদ Purebreed-কে বেছে নেওয়ার জন্য।
         </p>
@@ -129,7 +174,7 @@ export default function CheckoutPage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-ink/70">Phone number *</label>
-                <input className="input-field" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+                <input className="input-field" type="tel" inputMode="tel" placeholder="01XXXXXXXXX" value={phone} onChange={(e) => setPhone(e.target.value)} required />
               </div>
             </div>
             {deliveryMethod === "home_delivery" && (
@@ -177,11 +222,61 @@ export default function CheckoutPage() {
               <span className="shrink-0 font-semibold">{formatBDT(item.price * item.qty)}</span>
             </div>
           ))}
+          {priceChanges.length > 0 && (
+            <div className="flex items-start justify-between gap-2 rounded-lg bg-turmeric-soft p-3 text-xs text-turmeric">
+              <div>
+                <p className="font-bold">Prices were updated:</p>
+                {priceChanges.map((c) => <p key={c.productId}>{c.name}: {formatBDT(c.from)} → <strong>{formatBDT(c.to)}</strong></p>)}
+              </div>
+              <button type="button" onClick={dismissPriceChanges} aria-label="Dismiss"><X size={14} /></button>
+            </div>
+          )}
+          {items.map((item) => itemIssue(item) && (
+            <p key={`issue-${item.productId}`} className="flex items-start gap-1.5 text-xs font-bold text-red-600">
+              <AlertTriangle size={14} className="mt-0.5 shrink-0" /><span>{item.name_en}: {itemIssue(item)}</span>
+            </p>
+          ))}
+          {blocked && <Link href="/cart" className="block text-xs font-bold text-leaf underline">Go back to the cart to fix this</Link>}
+
+          <div className="border-t border-forest/10 pt-3">
+            {appliedCode && quote?.coupon ? (
+              <div className="flex items-center justify-between gap-2 rounded-lg bg-sage-100 px-3 py-2 text-sm">
+                <span className="flex items-center gap-2 font-semibold text-forest"><Tag size={15} />{appliedCode} · {quote.coupon.label}</span>
+                <button type="button" onClick={removeCoupon} className="text-xs font-bold text-red-600 hover:underline">Remove</button>
+              </div>
+            ) : (
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-ink/70">Coupon code</label>
+                <div className="flex gap-2">
+                  <input
+                    className="input-field uppercase"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyCoupon(); } }}
+                    placeholder="Enter code"
+                    autoCapitalize="characters"
+                    autoComplete="off"
+                  />
+                  <button type="button" onClick={applyCoupon} disabled={applying || !couponInput.trim()} className="btn-secondary shrink-0 !px-4">
+                    {applying ? "…" : "Apply"}
+                  </button>
+                </div>
+                {couponError && <p className="mt-1.5 text-xs font-semibold text-red-600">{couponError}</p>}
+              </div>
+            )}
+          </div>
+
           <div className="border-t border-forest/10 pt-3 text-sm">
             <div className="flex justify-between text-ink/60">
               <span>Subtotal</span>
-              <span>{formatBDT(subtotal)}</span>
+              <span>{formatBDT(lineSubtotal)}</span>
             </div>
+            {discount > 0 && (
+              <div className="mt-1 flex justify-between font-semibold text-leaf">
+                <span>Coupon ({appliedCode})</span>
+                <span>−{formatBDT(discount)}</span>
+              </div>
+            )}
             <div className="mt-1 flex justify-between text-ink/60">
               <span>Delivery</span>
               <span>{deliveryFee ? formatBDT(deliveryFee) : "Free"}</span>
@@ -194,7 +289,7 @@ export default function CheckoutPage() {
 
           {error && <p className="font-bangla text-xs text-red-600">{error}</p>}
 
-          <button type="submit" disabled={submitting} className="btn-primary w-full">
+          <button type="submit" disabled={submitting || blocked || quoting} className="btn-primary w-full">
             {submitting ? "সাবমিট হচ্ছে…" : "অর্ডার নিশ্চিত করুন"}
           </button>
         </div>

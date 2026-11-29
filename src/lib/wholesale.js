@@ -1,28 +1,10 @@
-// B2B quote requests are a separate, simple collection: public create only
-// (no login for prospective wholesale customers either), admin-only read.
-// No composite queries needed yet, so no extra indexes required — the
-// admin can browse these directly in the Firestore console for now.
-import { collection, addDoc, serverTimestamp } from "firebase/firestore";
-import { db } from "./firebase";
+// B2B quote requests: public create, admin read (via the backend).
+import { api } from "./api";
 
-const wholesaleRef = collection(db, "wholesale_requests");
+export function createWholesaleRequest({ name, company, phone, estimatedQty, partnershipType, notes }) {
+  return api("/api/wholesale", { method: "POST", body: { name, company, phone, estimatedQty, partnershipType, notes } });
+}
 
-export async function createWholesaleRequest({
-  name,
-  company,
-  phone,
-  estimatedQty,
-  partnershipType,
-  notes,
-}) {
-  return addDoc(wholesaleRef, {
-    name,
-    company,
-    phone,
-    estimatedQty: estimatedQty || "",
-    partnershipType,
-    notes: notes || "",
-    status: "new",
-    createdAt: serverTimestamp(),
-  });
+export async function getWholesaleRequests() {
+  return (await api("/api/admin/wholesale")).requests;
 }

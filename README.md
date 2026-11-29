@@ -1,189 +1,205 @@
-# Purebreed — e-commerce starter
+# Purebreed
 
-A guest-checkout grocery/food storefront for Purebreed, built with Next.js
-(App Router) + Tailwind CSS on the frontend and Firebase (Firestore + Auth,
-Spark free plan) on the backend. Customers browse and check out with no
-account; the admin panel is the only part that requires login.
+Purebreed is a bilingual (English and বাংলা) online storefront and administration system for spices, oils, pastes, marinades, and other food products.
 
-See `firestore-structure.md` for the database design and `firestore.rules`
-for the security model — read those before deploying.
+## Production deployment
 
----
+- **Live website:** https://purebreed.pages.dev
+- **Source repository:** https://github.com/redwannicee/Purebreed
+- **Hosting and backend:** Cloudflare Pages and Pages Functions
+- **Database:** Cloudflare D1 (`purebreed-db`)
+- **Deployment branch:** `cloudflare-migration`
+- **Courier integration:** Steadfast
 
-## 1. Run it locally
+## Technology
+
+- Next.js with static export
+- React
+- Tailwind CSS
+- Cloudflare Pages Functions
+- Cloudflare D1 (SQLite)
+- Wrangler CLI
+- Steadfast API
+
+## Main features
+
+### Storefront
+- English and Bangla product information
+- Product catalogue, categories, search, and product pages
+- Shopping cart and wishlist
+- Guest checkout with the payment methods configured by the application, with coupon codes and live price/stock checks
+- Order tracking
+
+### Administration
+- Admin login and session management
+- Product creation, editing, publishing, and deletion
+- Order management
+- Steadfast parcel booking and delivery-status synchronization
+- Coupon code management (percentage or fixed, minimum order, usage limit, date range)
+- Wholesale request management
+
+### Backend
+- Server-side product and order APIs
+- Server-side price calculation
+- Admin-protected management endpoints
+- Rate limiting for selected endpoints
+- D1-backed product, order, and wholesale data
+
+## Repository structure
+
+```text
+.
+├── functions/             # Cloudflare Pages Functions API routes
+├── functions-lib/         # Shared backend helpers
+├── migrations/            # D1 SQL schema (0001 base, 0002 coupons + stock) and local-only sample data
+├── public/                # Static public assets
+├── src/                   # Next.js application
+├── .dev.vars.example      # Local-only environment-variable template
+├── wrangler.local.toml    # Local Wrangler/D1 configuration
+├── DATABASE.md            # Database schema and backup notes
+├── DEPLOY.md              # Deployment instructions
+├── STEADFAST_SETUP.md     # Steadfast integration instructions
+├── next.config.mjs
+└── package.json
+```
+
+## Local development
+
+Requirements:
+- Node.js 22
+- npm
+- Git
+
+Install dependencies:
 
 ```bash
 npm install
-cp .env.local.example .env.local   # then fill in your Firebase keys (step 2)
-npm run dev
 ```
 
-Open http://localhost:3000. The storefront will render but show empty
-product grids until Firebase is connected and you've added a product (step 4).
-
----
-
-## 2. Create and connect your Firebase project
-
-1. Go to https://console.firebase.google.com → **Add project** → name it
-   `purebreed` (or similar) → you can leave Google Analytics off.
-2. **Build → Firestore Database → Create database** → start in
-   **production mode** → pick a region close to Bangladesh (e.g.
-   `asia-south1` or `asia-southeast1`).
-3. **Build → Authentication → Get started → Email/Password** → enable it.
-   Then **Users → Add user** and create your one admin login (this is the
-   only account that will ever exist — customers never sign up).
-4. **Project settings (gear icon) → General → Your apps → Web (`</>`)** →
-   register an app (nickname anything, no hosting setup needed) → copy the
-   `firebaseConfig` values into `.env.local`:
-
-   ```
-   NEXT_PUBLIC_FIREBASE_API_KEY=...
-   NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=...
-   NEXT_PUBLIC_FIREBASE_PROJECT_ID=...
-   NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=...
-   NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=...
-   NEXT_PUBLIC_FIREBASE_APP_ID=...
-   ```
-
-   These are safe to expose in the browser bundle — Firebase's security
-   model is enforced by `firestore.rules`, not by hiding these values.
-
-5. Deploy the security rules and indexes so the app's queries actually work:
-
-   ```bash
-   npm install -g firebase-tools
-   firebase login
-   firebase use --add        # pick your project, give it an alias like "default"
-   firebase deploy --only firestore:rules,firestore:indexes
-   ```
-
-   (If you'd rather not install the CLI: paste the contents of
-   `firestore.rules` into **Firestore → Rules** in the console manually, and
-   let indexes auto-create themselves the first time each query runs — see
-   the note at the bottom of `firestore-structure.md`.)
-
----
-
-## 3. Add your first products
+Create local development variables:
 
 ```bash
-npm run dev
+copy .dev.vars.example .dev.vars
 ```
 
-Go to http://localhost:3000/admin/login, sign in with the admin account
-from step 2.3, then **Products → Add product**. Fill in the name, price,
-category, and an image URL (upload the photo anywhere public for now — a
-Firebase Storage bucket, or even a temporary image host — and paste the
-URL; wiring up direct Storage uploads from the form is a natural next
-iteration once you're ready). Check **Active** so it shows on the
-storefront, or **Future / R&D product** to put it in the "Coming Soon"
-section instead.
+Edit `.dev.vars` and provide local values for the variables required by the application. Never commit `.dev.vars`.
 
----
-
-## 4. Push to GitHub
+Initialize the local D1 database:
 
 ```bash
-cd purebreed
-git init
-git add .
-git commit -m "Initial Purebreed storefront"
-gh repo create purebreed --private --source=. --push
-# or, without the GitHub CLI:
-#   create an empty repo on github.com, then:
-#   git remote add origin https://github.com/<you>/purebreed.git
-#   git branch -M main
-#   git push -u origin main
+npm run db:local
 ```
 
-`.env.local` is already in `.gitignore` — your Firebase keys won't be
-committed. You'll re-enter them as environment variables on your hosting
-platform in the next step.
-
----
-
-## 5. Deploy
-
-### Recommended: Vercel
-
-Vercel is the natural fit for a Next.js app and its free Hobby tier covers
-this project comfortably — pair it with Firestore/Auth on the Spark plan
-and the whole stack costs nothing at this scale.
-
-1. https://vercel.com → **Add New → Project** → import your GitHub repo.
-2. In **Environment Variables**, add the same six `NEXT_PUBLIC_FIREBASE_*`
-   keys from your `.env.local`.
-3. Deploy. Every push to `main` redeploys automatically from then on.
-
-### Alternative: Netlify
-
-Same idea — import the repo, add the same environment variables, use the
-build command `next build` (Netlify's Next.js runtime handles the rest).
-
-### Alternative: Firebase Hosting
-
-⚠️ One important caveat: this app uses dynamic routes (`/products/[slug]`)
-rendered per-request, and Firebase Hosting's Next.js/SSR support runs those
-requests through **Cloud Functions**, which requires upgrading to the
-**Blaze (pay-as-you-go)** plan — Cloud Functions isn't part of the Spark
-free tier. If staying entirely on Spark matters more than using Firebase
-Hosting specifically, deploy the frontend to Vercel or Netlify (both free)
-and keep only Firestore + Auth on Firebase's Spark plan, as recommended
-above. If you do want Firebase Hosting anyway:
+Optional: insert sample products into the **local database only**:
 
 ```bash
-firebase init hosting   # choose "Next.js" web framework support when asked
-firebase deploy
+npm run db:seed:local
 ```
 
----
+Build and run the application with the Pages Functions backend:
 
-## Project structure
-
-```
-src/
-  app/                    Next.js App Router pages
-    page.js                 Home
-    products/                Product listing + /products/[slug] detail
-    cart/, checkout/          Guest cart & checkout
-    about/, terms/, privacy/, contact/   Policy & info pages
-    admin/                   login, dashboard, products, orders (auth-gated)
-  components/              Header, Footer, ProductCard/Grid, checkout widgets,
-                            AdminSidebar, ProtectedRoute
-  context/                 CartContext (localStorage-backed guest cart),
-                            AuthContext (Firebase Auth session for admin)
-  lib/
-    firebase.js              Firebase app/Firestore/Auth initialization
-    products.js, orders.js   All Firestore reads/writes, one place each
-    policyContent.js          The Bangla legal copy, shared by footer + pages
-    utils.js                  Formatting + shared constants
-firestore.rules             Security rules
-firestore.indexes.json      Composite indexes the queries need
-firestore-structure.md      Database design notes
+```bash
+npm run preview
 ```
 
-## Design notes
+The local preview is normally available at:
 
-The palette is drawn from the Purebreed mark: deep forest (`#0B3D22`) and
-leaf green (`#178A4C`) as the primary brand colors, a bright mint
-(`#4ADE80`) picked up from the logo's gradient highlight, and a
-turmeric/spice amber (`#E8A33D`) as the sale/accent color — a nod to the
-spices in the product line rather than a generic accent. Bangla copy uses
-Hind Siliguri throughout (`font-bangla` utility class); English headings
-use Fraunces, body text uses Manrope.
+```text
+http://localhost:8788
+```
 
-## Known trade-offs / next steps
+Do not run the sample-data seed command against the production database.
 
-- **Image uploads**: the admin product form takes an image *URL* rather
-  than a direct file upload. Wiring up Firebase Storage uploads from the
-  form is the natural next step once you're past the prototype stage.
-- **Payment verification**: bKash/Nagad/bank transfers are collected as a
-  transaction ID + phone number for the admin to manually verify against
-  their bKash/Nagad merchant panel — there's no live payment gateway
-  integration (none was in scope for the Spark free tier).
-- One correction from the original policy text: the privacy section as
-  given read "personal data is protected confidentially and **is** sold to
-  third parties," which reads as an accidental drop of "না" (not). It's
-  been rendered as "...and is **not** sold to third parties" throughout the
-  site — please double-check that's the intended meaning before launch.
+The seed also adds two demo coupons for local testing: `WELCOME10` (10% off carts of ৳500+, max ৳100) and `TAKA50` (৳50 off, first 3 uses).
+
+**Existing production database?** Apply `migrations/0002_coupons_and_inventory.sql` once before deploying this version — see DEPLOY.md.
+
+## Cloudflare production configuration
+
+The Cloudflare Pages project is named `purebreed`.
+
+Configure the following in the Cloudflare Pages project settings. Production bindings and secrets are managed in the Cloudflare dashboard, not by committing secret values to this repository.
+
+### D1 binding
+
+| Binding name | D1 database |
+|---|---|
+| `DB` | `purebreed-db` |
+
+### Environment variables and secrets
+
+| Name | Type | Purpose |
+|---|---|---|
+| `NODE_VERSION` | Plain text | Build runtime; currently `22` |
+| `ADMIN_EMAIL` | Plain text | Admin login email |
+| `ADMIN_PASSWORD` | Secret | Admin login password |
+| `SESSION_SECRET` | Secret | Signs admin sessions |
+| `STEADFAST_API_KEY` | Secret | Steadfast API credential |
+| `STEADFAST_SECRET_KEY` | Secret | Steadfast API credential |
+| `STEADFAST_BASE_URL` | Plain text | `https://portal.packzy.com/api/v1` |
+
+Never put passwords, API keys, session secrets, or `.dev.vars` contents in GitHub, source code, screenshots, or public documentation.
+
+## Deployment workflow
+
+Cloudflare Pages is connected to this GitHub repository and deploys from the `cloudflare-migration` branch.
+
+For normal application changes:
+
+```bash
+git status
+git add -A
+git commit -m "Describe the change"
+git push origin cloudflare-migration
+```
+
+Cloudflare Pages builds and deploys the pushed commit automatically.
+
+Build settings:
+
+- Build command: `npm run build`
+- Build output directory: `out`
+- Node version: `22`
+
+Before changing deployment settings, confirm the Cloudflare Pages project is still configured to use the `cloudflare-migration` branch.
+
+See [DEPLOY.md](DEPLOY.md) for the deployment and recovery procedure.
+
+## Database
+
+The D1 schema is maintained in:
+
+```text
+migrations/0001_init.sql
+```
+
+Database details, table information, and backup guidance are documented in [DATABASE.md](DATABASE.md).
+
+Products are managed through the Purebreed admin dashboard and stored in the production D1 database. Do not run `migrations/seed_demo_products.sql` against production.
+
+## Steadfast courier
+
+Steadfast integration supports:
+- Testing API connectivity and account balance
+- Booking parcels for genuine customer orders
+- Synchronizing parcel delivery status
+
+**Important:** Steadfast does not provide a sandbox for parcel creation. Booking a parcel creates a real shipment. The connection test checks connectivity and credentials without booking a parcel.
+
+See [STEADFAST_SETUP.md](STEADFAST_SETUP.md).
+
+## Security and operations
+
+- Keep production credentials in Cloudflare Secrets.
+- Keep `.dev.vars`, `.env` files, and service credentials out of Git.
+- Use the admin dashboard for product and order management.
+- Back up the production D1 database regularly.
+- Do not use sample seed data on production.
+- Test changes in local preview or a preview deployment before releasing significant changes.
+- Retain access to the GitHub repository and Cloudflare account used for deployment.
+
+## Related documentation
+
+- [Deployment guide](DEPLOY.md)
+- [Database documentation](DATABASE.md)
+- [Steadfast setup](STEADFAST_SETUP.md)

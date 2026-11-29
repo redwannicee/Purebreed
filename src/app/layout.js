@@ -1,4 +1,4 @@
-import { Fraunces, Manrope, Hind_Siliguri, JetBrains_Mono } from "next/font/google";
+import { Anton, Inter, Hind_Siliguri, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "@/context/CartContext";
 import { AuthProvider } from "@/context/AuthContext";
@@ -6,15 +6,16 @@ import { WishlistProvider } from "@/context/WishlistContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 
-const fraunces = Fraunces({
+const anton = Anton({
   subsets: ["latin"],
-  variable: "--font-fraunces",
+  weight: "400",
+  variable: "--font-anton",
   display: "swap",
 });
 
-const manrope = Manrope({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-manrope",
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -54,7 +55,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${manrope.variable} ${hindSiliguri.variable} ${jetbrainsMono.variable}`}>
+    <html lang="en" className={`${anton.variable} ${inter.variable} ${hindSiliguri.variable} ${jetbrainsMono.variable}`}>
       <body>
         <AuthProvider>
           <CartProvider>

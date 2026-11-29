@@ -25,7 +25,7 @@ export default function AdminLoginPage() {
       await login(email, password);
       router.replace("/admin/dashboard");
     } catch (err) {
-      setError("ভুল ইমেইল অথবা পাসওয়ার্ড।");
+      setError(err?.status === 429 || err?.status === 500 ? err.message : "ভুল ইমেইল অথবা পাসওয়ার্ড।");
     } finally {
       setSubmitting(false);
     }

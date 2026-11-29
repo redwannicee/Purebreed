@@ -116,7 +116,7 @@ export default function AdminProductsPage() {
       setShowForm(false);
       await refresh();
     } catch (err) {
-      setError("Could not save product. Please try again.");
+      setError(err?.message || "Could not save product. Please try again.");
     } finally {
       setSaving(false);
     }

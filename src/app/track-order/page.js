@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Circle, MessageCircle, PackageSearch, XCircle } from "lucide-react";
+import { CheckCircle2, Circle, ExternalLink, MessageCircle, PackageSearch, Truck, XCircle } from "lucide-react";
 import { getOrderByNumber } from "@/lib/orders";
 import { STATUS_LABELS, STATUS_STYLES } from "@/lib/utils";
 
@@ -18,7 +18,7 @@ export default function TrackOrderPage() {
   const [error, setError] = useState("");
 
   // Convenience only — prefills the box with the last order number placed
-  // on this device. The actual status always comes from a live Firestore
+  // on this device. The actual status always comes from a live /api/track
   // lookup below, never from this cached value.
   useEffect(() => {
     try {
@@ -98,6 +98,28 @@ export default function TrackOrderPage() {
                   {STATUS_LABELS[order.status]}
                 </span>
               </div>
+
+              {order.courier && (
+                <div className="mt-6 rounded-xl bg-sage-100/60 p-4">
+                  <p className="flex items-center gap-2 text-sm font-bold text-forest">
+                    <Truck size={17} /> Delivery by {order.courier.provider}
+                  </p>
+                  <p className="mt-1 text-sm text-ink/70">{order.courier.statusLabel}</p>
+                  {order.courier.trackingCode && (
+                    <p className="mt-1 font-mono text-xs text-ink/55">Tracking code: {order.courier.trackingCode}</p>
+                  )}
+                  {order.courier.trackingLink && (
+                    <a
+                      href={order.courier.trackingLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-2 inline-flex items-center gap-1 text-sm font-semibold text-leaf underline"
+                    >
+                      Track your parcel <ExternalLink size={13} />
+                    </a>
+                  )}
+                </div>
+              )}
 
               {isCancelled ? (
                 <div className="mt-6 flex items-center gap-3 rounded-xl bg-red-50 p-4">

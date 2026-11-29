@@ -1,39 +1,46 @@
 "use client";
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { onAuthStateChanged, signInWithEmailAndPassword, signOut } from "firebase/auth";
-import { auth, isFirebaseConfigured } from "@/lib/firebase";
+import { usePathname } from "next/navigation";
+import { api } from "@/lib/api";
 
 const AuthContext = createContext(null);
 
+// Only the admin ever signs in (customers use the site as guests). The session is an HttpOnly
+// cookie set by /api/admin/login, so we only ask the server "who am I?" — and only on /admin pages,
+// so ordinary shoppers never trigger an extra request.
 export function AuthProvider({ children }) {
+  const pathname = usePathname();
+  const inAdmin = pathname.startsWith("/admin");
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [checked, setChecked] = useState(false);
 
   useEffect(() => {
-    if (!isFirebaseConfigured) {
-      setLoading(false);
-      return undefined;
+    if (!inAdmin || checked) return;
+    api("/api/admin/me")
+      .then((d) => setUser(d.user))
+      .catch(() => setUser(null))
+      .finally(() => setChecked(true));
+  }, [inAdmin, checked]);
+
+  const loading = inAdmin && !checked;
+
+  async function login(email, password) {
+    const d = await api("/api/admin/login", { method: "POST", body: { email, password } });
+    setUser(d.user);
+    setChecked(true);
+  }
+
+  async function logout() {
+    try {
+      await api("/api/admin/logout", { method: "POST", body: {} });
+    } catch {
+      // cookie will expire on its own
     }
-    // Only the admin ever signs in — customers use the site as guests —
-    // so this listener just answers "is the admin logged in right now?"
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      setLoading(false);
-    });
-    return unsub;
-  }, []);
+    setUser(null);
+  }
 
-  const login = (email, password) => isFirebaseConfigured
-    ? signInWithEmailAndPassword(auth, email, password)
-    : Promise.reject(new Error("Firebase is not configured"));
-  const logout = () => isFirebaseConfigured ? signOut(auth) : Promise.resolve();
-
-  return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ user, loading, login, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

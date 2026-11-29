@@ -3,15 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Banknote, Box, Clock3, PackageCheck, ShoppingCart, TrendingUp } from "lucide-react";
-import { countProducts } from "@/lib/products";
-import { countOrdersByStatus, getOrders } from "@/lib/orders";
+import { getAdminStats, getOrders } from "@/lib/orders";
 import { formatBDT, STATUS_LABELS, STATUS_STYLES } from "@/lib/utils";
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState({ totalProducts: 0, activeProducts: 0, pendingOrders: 0 });
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
-  useEffect(()=>{Promise.all([countProducts(),countProducts({activeOnly:true}),countOrdersByStatus("pending"),getOrders({pageLimit:20})]).then(([totalProducts,activeProducts,pendingOrders,recent])=>{setStats({totalProducts,activeProducts,pendingOrders});setOrders(recent);}).finally(()=>setLoading(false));},[]);
+  useEffect(()=>{Promise.all([getAdminStats(),getOrders({pageLimit:20})]).then(([st,recent])=>{setStats({totalProducts:st.totalProducts,activeProducts:st.activeProducts,pendingOrders:st.pendingOrders});setOrders(recent);}).catch(()=>{}).finally(()=>setLoading(false));},[]);
   const revenue = useMemo(()=>orders.filter((o)=>o.status!=="cancelled").reduce((sum,o)=>sum+(o.total||0),0),[orders]);
   const delivered = orders.filter((o)=>o.status==="delivered").length;
   const cards = [["Recent revenue",formatBDT(revenue),Banknote,"text-leaf","Across latest 20 orders"],["Pending orders",stats.pendingOrders,Clock3,"text-turmeric","Needs review or confirmation"],["Active products",stats.activeProducts,PackageCheck,"text-blue-600",`${stats.totalProducts} total catalog items`],["Delivered",delivered,ShoppingCart,"text-purple-600","Across latest 20 orders"]];

@@ -27,7 +27,7 @@ const TEAM = [
 const AVATAR_TINTS = [
   "from-leaf to-mint",
   "from-forest-400 to-leaf",
-  "from-turmeric to-mint",
+  "from-leaf to-mint",
   "from-forest to-forest-400",
 ];
 

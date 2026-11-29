@@ -1,0 +1,10 @@
+# LOCAL DEVELOPMENT ONLY (used by `npm run preview` and `npm run db:local`).
+# Production uses the bindings you set in the Cloudflare dashboard, not this file.
+name = "purebreed"
+pages_build_output_dir = "out"
+compatibility_date = "2026-11-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "purebreed-db"
+database_id = "00000000-0000-0000-0000-000000000000"

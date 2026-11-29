@@ -18,6 +18,7 @@
 *.pem
 npm-debug.log*
 
-# firebase
-.firebase/
-firebase-debug.log
+
+# cloudflare
+.dev.vars
+.wrangler/
