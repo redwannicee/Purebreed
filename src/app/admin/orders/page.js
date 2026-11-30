@@ -2,13 +2,14 @@
 
 import { useEffect, useState } from "react";
 import { Receipt, RefreshCw, Truck } from "lucide-react";
-import { getOrders, updateOrderStatus } from "@/lib/orders";
+import { getOrders, setPaymentVerified, updateOrderStatus } from "@/lib/orders";
 import { formatBDT, ORDER_STATUSES, STATUS_LABELS, STATUS_STYLES } from "@/lib/utils";
 import ReceiptModal from "@/components/ReceiptModal";
 import { bookSteadfast, checkSteadfast, syncSteadfast } from "@/lib/courier";
 import { courierStatusLabel, courierStatusTone } from "@/lib/steadfastStatus";
 
 const PAYMENT_LABELS = {
+  rocket: "Rocket (QR)",
   bkash: "bKash",
   nagad: "Nagad",
   bank_transfer: "Bank Transfer",
@@ -169,6 +170,19 @@ function OrderRow({ order, onStatusChange, onPatch, onViewReceipt }) {
     }
   }
 
+  async function handleVerify(verified) {
+    setUpdating(true);
+    setStatusError("");
+    try {
+      await setPaymentVerified(order.id, verified);
+      onPatch(order.id, { payment: { ...order.payment, verified } });
+    } catch (err) {
+      setStatusError(err.message);
+    } finally {
+      setUpdating(false);
+    }
+  }
+
   return (
     <div className="card overflow-hidden">
       <button
@@ -214,6 +228,16 @@ function OrderRow({ order, onStatusChange, onPatch, onViewReceipt }) {
                 <p className="font-mono text-xs text-ink/60">
                   TxID: {order.payment.transactionId} · {order.payment.senderPhone}
                 </p>
+              )}
+              {order.payment?.method && order.payment.method !== "cod" && (
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${order.payment.verified ? "bg-forest-50 text-forest-700" : "bg-turmeric-soft text-turmeric"}`}>
+                    {order.payment.verified ? "Payment verified" : "Payment not verified"}
+                  </span>
+                  <button type="button" disabled={updating} onClick={() => handleVerify(!order.payment.verified)} className="text-xs font-bold text-leaf underline disabled:opacity-50">
+                    {order.payment.verified ? "Undo" : "Mark as verified"}
+                  </button>
+                </div>
               )}
             </div>
           </div>

@@ -10,7 +10,7 @@ import { AlertTriangle, Tag, X } from "lucide-react";
 import { createOrder } from "@/lib/orders";
 import { cartHasBlockingIssue, itemIssue, useCartQuote } from "@/lib/useCartQuote";
 import { formatBDT } from "@/lib/utils";
-import { DELIVERY_FEE_HOME, DELIVERY_FEE_PICKUP, normalizePhone } from "@/lib/shop";
+import { DELIVERY_FEE_HOME, DELIVERY_FEE_PICKUP, MANUAL_VERIFY_METHODS, normalizePhone } from "@/lib/shop";
 
 export default function CheckoutPage() {
   const { items, subtotal, clear } = useCart();
@@ -70,7 +70,7 @@ export default function CheckoutPage() {
   const lineSubtotal = quote?.subtotal ?? subtotal;
   const discount = appliedCode && quote?.coupon ? quote.coupon.discount : 0;
   const total = lineSubtotal - discount + deliveryFee;
-  const needsManualVerification = ["bkash", "nagad", "bank_transfer"].includes(paymentMethod);
+  const needsManualVerification = MANUAL_VERIFY_METHODS.includes(paymentMethod);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -200,6 +200,7 @@ export default function CheckoutPage() {
             <h2 className="font-semibold">পেমেন্ট পদ্ধতি</h2>
             <PaymentOptions
               method={paymentMethod}
+              total={total}
               onMethodChange={setPaymentMethod}
               transactionId={transactionId}
               onTransactionIdChange={setTransactionId}

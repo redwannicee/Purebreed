@@ -3,6 +3,7 @@ import { formatBDT } from "@/lib/utils";
 import { CONTACT_INFO } from "@/lib/policyContent";
 
 const PAYMENT_LABELS = {
+  rocket: "Rocket (QR)",
   bkash: "bKash",
   nagad: "Nagad",
   bank_transfer: "Bank Transfer",

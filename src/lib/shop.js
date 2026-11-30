@@ -3,8 +3,11 @@
 export const DELIVERY_FEE_HOME = 80;
 export const DELIVERY_FEE_PICKUP = 0;
 export const DELIVERY_METHODS = ["home_delivery", "pickup"];
-export const PAYMENT_METHODS = ["cod", "bkash", "nagad", "bank_transfer"];
-export const MANUAL_VERIFY_METHODS = ["bkash", "nagad", "bank_transfer"];
+// Only these are accepted for NEW orders (the server enforces it). Older orders placed with
+// bKash / Nagad / bank transfer keep displaying correctly in the admin panel and receipts.
+export const PAYMENT_METHODS = ["cod", "rocket"];
+// Methods where the customer pays first and gives a transaction ID that the admin verifies.
+export const MANUAL_VERIFY_METHODS = ["rocket"];
 
 // Bangladeshi mobile number: "eleven digits beginning 01". Accepts +8801..., 8801..., spaces, dashes
 // and Bangla numerals. Returns the clean 11-digit number, or null when it isn't valid.

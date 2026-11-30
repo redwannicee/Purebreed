@@ -38,6 +38,10 @@ export function updateOrderStatus(id, status) {
   return api(`/api/admin/orders/${encodeURIComponent(id)}`, { method: "PATCH", body: { status } });
 }
 
+export function setPaymentVerified(id, paymentVerified) {
+  return api(`/api/admin/orders/${encodeURIComponent(id)}`, { method: "PATCH", body: { paymentVerified } });
+}
+
 export async function getAdminStats() {
   return api("/api/admin/stats");
 }
