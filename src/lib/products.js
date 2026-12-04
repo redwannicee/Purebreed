@@ -21,6 +21,14 @@ export function getActiveProducts({ category } = {}) {
   );
 }
 
+// Storefront: products the admin chose for the homepage hero slideshow.
+export function getHeroProducts() {
+  return withDemo(
+    async () => (await api("/api/products?scope=hero")).products,
+    () => DEMO_PRODUCTS.filter((p) => p.isActive && p.isFeatured && p.imageUrl).slice(0, 6)
+  );
+}
+
 // Storefront: "Future / R&D" showcase section.
 export function getRnDProducts() {
   return withDemo(

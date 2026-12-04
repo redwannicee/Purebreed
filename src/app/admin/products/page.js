@@ -297,14 +297,17 @@ export default function AdminProductsPage() {
               />
               Active (visible to customers)
             </label>
-            <label className="flex items-center gap-2 text-sm">
+            <label className="flex items-start gap-2 text-sm">
               <input
                 type="checkbox"
-                className="h-4 w-4 accent-leaf"
+                className="mt-0.5 h-4 w-4 accent-leaf"
                 checked={form.isFeatured}
                 onChange={(e) => setForm((f) => ({ ...f, isFeatured: e.target.checked }))}
               />
-              Featured
+              <span>
+                Show in homepage hero slideshow
+                <span className="block text-xs text-ink/50">Needs a product photo. Up to 6 products rotate, newest first.</span>
+              </span>
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -375,6 +378,11 @@ export default function AdminProductsPage() {
                     <span className={`rounded-full px-2 py-1 text-xs font-semibold ${p.isActive ? "bg-mint-soft text-forest-400" : "bg-sage-100 text-ink/50"}`}>
                       {p.isActive ? "Active" : "Hidden"}
                     </span>
+                    {p.isFeatured && (
+                      <span className="ml-1 rounded-full bg-forest px-2 py-1 text-xs font-semibold text-mint" title="Shown in the homepage hero slideshow">
+                        Hero
+                      </span>
+                    )}
                     {p.isRnD && (
                       <span className="ml-1 rounded-full bg-turmeric-soft px-2 py-1 text-xs font-semibold text-turmeric">
                         R&amp;D

@@ -7,7 +7,7 @@ import ProductGrid from "@/components/ProductGrid";
 import PartnersSection from "@/components/PartnersSection";
 import HeroShowcase from "@/components/home/HeroShowcase";
 import ShowcaseVideo from "@/components/home/ShowcaseVideo";
-import { getActiveProducts } from "@/lib/products";
+import { getActiveProducts, getHeroProducts } from "@/lib/products";
 
 const BENEFITS = [
   [Leaf, "Chemical-free"],
@@ -34,9 +34,13 @@ const ArrowBtn = <ArrowRight size={17} />;
 export default function HomePage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [heroProducts, setHeroProducts] = useState([]);
+  const [heroLoading, setHeroLoading] = useState(true);
 
   useEffect(() => {
     getActiveProducts().then((items) => setProducts(items.slice(0, 8))).catch(() => setProducts([])).finally(() => setLoading(false));
+    // The hero slideshow shows whichever products the admin ticked in Admin -> Products.
+    getHeroProducts().then(setHeroProducts).catch(() => setHeroProducts([])).finally(() => setHeroLoading(false));
   }, []);
 
   return (
@@ -63,7 +67,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="relative z-10"><HeroShowcase /></div>
+          <div className="relative z-10"><HeroShowcase products={heroProducts} loading={heroLoading} /></div>
         </div>
       </section>
 
