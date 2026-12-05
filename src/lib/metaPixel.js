@@ -1,4 +1,4 @@
-﻿const PIXEL_ID = "1159154573363186";
+const PIXEL_ID = "2087662671930584";
 
 export function trackMetaEvent(eventName, params = {}, options = {}) {
   if (typeof window === "undefined" || typeof window.fbq !== "function") return;
