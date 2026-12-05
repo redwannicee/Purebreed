@@ -1,6 +1,8 @@
 "use client";
 
+
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer } from "react";
+import { trackMetaEvent } from "@/lib/metaPixel";
 
 const CartContext = createContext(null);
 const STORAGE_KEY = "purebreed_cart_v1";
@@ -104,7 +106,16 @@ export function CartProvider({ children }) {
       items: state.items,
       subtotal,
       count,
-      addItem: (product, qty = 1) => dispatch({ type: "ADD", payload: { product, qty } }),
+      addItem: (product, qty = 1) => {
+        dispatch({ type: "ADD", payload: { product, qty } });
+        trackMetaEvent("AddToCart", {
+          content_ids: [String(product.id || product.productId || product.slug)],
+          content_type: "product",
+          contents: [{ id: String(product.id || product.productId || product.slug), quantity: qty }],
+          value: Number(product.discountPrice || product.price || 0) * qty,
+          currency: "BDT",
+        });
+      },
       removeItem: (productId) => dispatch({ type: "REMOVE", payload: productId }),
       setQty: (productId, qty) => dispatch({ type: "SET_QTY", payload: { productId, qty } }),
       clear: () => dispatch({ type: "CLEAR" }),

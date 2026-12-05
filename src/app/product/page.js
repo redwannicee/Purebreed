@@ -10,11 +10,22 @@ import { getProductBySlug } from "@/lib/products";
 import { useCart } from "@/context/CartContext";
 import { useWishlist } from "@/context/WishlistContext";
 import { formatBDT } from "@/lib/utils";
+import { trackMetaEvent } from "@/lib/metaPixel";
 
 function ProductDetail(){
   const router=useRouter(); const slug=useSearchParams().get("slug"); const {addItem}=useCart(); const {has,toggle}=useWishlist();
   const [product,setProduct]=useState(null); const [loading,setLoading]=useState(true); const [qty,setQty]=useState(1); const [added,setAdded]=useState(false);
   useEffect(()=>{if(!slug){setLoading(false);return;}getProductBySlug(slug).then(setProduct).finally(()=>setLoading(false));},[slug]);
+  useEffect(() => {
+    if (!product) return;
+    trackMetaEvent("ViewContent", {
+      content_ids: [String(product.id || product.productId || product.slug)],
+      content_type: "product",
+      content_name: product.name_en || product.name || product.title || "",
+      value: Number(product.discountPrice || product.price || 0),
+      currency: "BDT",
+    });
+  }, [product]);
   if(loading)return <div className="container-px py-24 text-center text-sm text-ink/50">Loading product…</div>;
   if(!product)return <div className="container-px py-24 text-center"><h1 className="text-2xl font-semibold text-forest">Product not found</h1><Link href="/products" className="btn-primary mt-6">Return to shop</Link></div>;
   const discounted=product.discountPrice&&product.discountPrice<product.price; const saved=has(product.id);

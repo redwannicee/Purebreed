@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
@@ -11,6 +11,7 @@ import { createOrder } from "@/lib/orders";
 import { cartHasBlockingIssue, itemIssue, useCartQuote } from "@/lib/useCartQuote";
 import { formatBDT } from "@/lib/utils";
 import { DELIVERY_FEE_HOME, DELIVERY_FEE_PICKUP, MANUAL_VERIFY_METHODS, normalizePhone } from "@/lib/shop";
+import { trackMetaEvent } from "@/lib/metaPixel";
 
 export default function CheckoutPage() {
   const { items, subtotal, clear } = useCart();
@@ -28,6 +29,7 @@ export default function CheckoutPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+  const checkoutStartedRef = useRef(false);
 
   // coupon
   const [couponInput, setCouponInput] = useState("");
@@ -71,6 +73,20 @@ export default function CheckoutPage() {
   const discount = appliedCode && quote?.coupon ? quote.coupon.discount : 0;
   const total = lineSubtotal - discount + deliveryFee;
   const needsManualVerification = MANUAL_VERIFY_METHODS.includes(paymentMethod);
+  useEffect(() => {
+    if (!items.length || checkoutStartedRef.current) return;
+    checkoutStartedRef.current = true;
+    trackMetaEvent("InitiateCheckout", {
+      content_ids: items.map((item) => String(item.productId)),
+      contents: items.map((item) => ({
+        id: String(item.productId),
+        quantity: item.qty,
+      })),
+      num_items: items.reduce((sum, item) => sum + item.qty, 0),
+      value: Number(total || 0),
+      currency: "BDT",
+    });
+  }, [items, total]);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -108,6 +124,26 @@ export default function CheckoutPage() {
         },
         notes,
       });
+      const orderEventParams = {
+        content_ids: items.map((item) => String(item.productId)),
+        contents: items.map((item) => ({
+          id: String(item.productId),
+          quantity: item.qty,
+        })),
+        value: Number(order.total || 0),
+        currency: "BDT",
+      };
+
+      if (paymentMethod === "rocket") {
+        trackMetaEvent("OrderPlaced", orderEventParams, {
+          custom: true,
+          eventID: String(order.orderNumber || order.id),
+        });
+      } else if (paymentMethod === "cod") {
+        trackMetaEvent("Purchase", orderEventParams, {
+          eventID: String(order.orderNumber || order.id),
+        });
+      }
       setConfirmedOrder(order);
       window.localStorage.setItem("purebreed_last_order", JSON.stringify({
         orderNumber: order.orderNumber,

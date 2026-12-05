@@ -5,6 +5,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { WishlistProvider } from "@/context/WishlistContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
+import MetaPixel from "@/components/MetaPixel";
 
 const anton = Anton({
   subsets: ["latin"],
@@ -57,6 +58,7 @@ export default function RootLayout({ children }) {
   return (
     <html lang="en" className={`${anton.variable} ${inter.variable} ${hindSiliguri.variable} ${jetbrainsMono.variable}`}>
       <body>
+        <MetaPixel />
         <AuthProvider>
           <CartProvider>
             <WishlistProvider>
